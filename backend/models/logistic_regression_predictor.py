@@ -59,7 +59,6 @@ class LogisticRegressionPredictor:
             (
                 "classifier",
                 LogisticRegression (
-                    multi_class = "multinomial",
                     solver = "lbfgs",
                     C = self.regularization_c,
                     max_iter = 1000,
