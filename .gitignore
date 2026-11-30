@@ -1,4 +1,29 @@
-config.js
+# Environment variables and real API credentials (NEVER commit .env)
 .env
-venv/
 .env.example
+.env.local
+*.key
+*.pem
+
+# Python artifacts and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+config.js
+
+# Local SQLite database and generated model binaries (reproducible via scripts)
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
+# Operating system files
+.DS_Store
+Thumbs.db

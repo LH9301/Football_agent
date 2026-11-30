@@ -1,0 +1,13 @@
+# Tecnologías Utilizadas
+
+| **Componente** | **Tecnología** | **Justificación** |
+| --- | --- | --- |
+| **Frontend** | React + Vite + Tailwind CSS | Permite construir componentes reactivos (`MatchCard`, `FilterBar`) con filtrado instantáneo por jornada, equipo y fecha en el navegador sin recargar la página ni re-ejecutar llamadas costosas al backend. |
+| **Backend** | Python 3.11 + FastAPI + Uvicorn | Framework asíncrono de alto rendimiento con validación automática de tipos, documentación OpenAPI integrada y baja latencia para exponer el pipeline multi-agente. |
+| **LLM** | OpenRouter API (`nvidia/nemotron-3-ultra-550b-a55b:free` y `nvidia/nemotron-3.5-lightning:free`) | Acceso unificado vía REST a modelos especializados de razonamiento y alta velocidad definidos en `ModelsOR.py`, separando tareas ligeras de auditoría (`Lightning`) de síntesis narrativa (`Ultra`). |
+| **Agentes** | Arquitectura Multi-Agente Modular en Python (`OrchestratorAgent`, `DataAgent`, `AnalysisAgent`, `ExplanationAgent`) | Implementación transparente y auditable sobre `OpenRouterClient` con inyección de contexto temporal y contratos JSON estrictos, evitando cajas negras difíciles de depurar. |
+| **Base de datos** | SQLite 3 (`database/liga_mx.db`) | Motor relacional ligero, transaccional y autocontenido en un solo archivo local, ideal para almacenar el histórico limpio de Liga MX, la caché de APIs y los registros de predicciones sin requerir infraestructura externa. |
+| **Análisis y ETL** | Pandas + NumPy | Procesamiento vectorizado del dataset `2016-2022_liga_mx.csv`, normalización de nombres de clubes y cálculo cronológico sin fuga de datos de rachas y rendimiento local/visitante. |
+| **ML / Estadística** | scikit-learn (`LogisticRegression` + `StandardScaler`) + Joblib | Implementación reproducible de Regresión Logística Multinomial regularizada ($L\_2$) con probabilidades calibradas que suman exactamente 100% y métricas formales (`Accuracy`, `Log Loss`, `Brier Score`). |
+| **APIs Deportivas** | Live Score API + Sportmonks API | Combinación híbrida: Live Score API (1,500 req/día) cubre calendarios, resultados recientes y tabla general, mientras Sportmonks (180 llamadas) aporta métricas avanzadas bajo demanda con caché en SQLite. |
+| **Pruebas** | Pytest | Verificación automatizada de invariantes matemáticos (suma al 100%, acotamiento probabilístico), normalización de equipos y comportamiento de caché. |
