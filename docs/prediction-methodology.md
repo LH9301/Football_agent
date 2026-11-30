@@ -58,40 +58,19 @@ El **80% más antiguo** de los encuentros conforma el conjunto de entrenamiento 
 
 ## 3. Métricas reportadas en `model_evaluation_report.json`
 
-### Accuracy
+- **Accuracy:** Porcentaje de aciertos totales al tomar el resultado con mayor probabilidad predicha.
 
-Porcentaje de aciertos totales al seleccionar como predicción final la clase con mayor probabilidad estimada por el modelo.
+- **Log Loss (Entropía Cruzada Multiclase):** Evalúa la calidad de las probabilidades asignadas penalizando severamente las predicciones con alta confianza que fallan:
 
-### Log Loss (Entropía Cruzada Multiclase)
+  \[
+  \text{LogLoss} = -\frac{1}{N}\sum_{i=1}^{N}\sum_{k\in\{H,D,A\}} y_{i,k}\ln(p_{i,k})
+  \]
 
-Evalúa la calidad de las probabilidades asignadas, penalizando severamente las predicciones incorrectas realizadas con alta confianza:
+- **Multiclass Brier Score:** Mide el error cuadrático medio de calibración probabilística en el rango \([0,2]\) (donde 0 es calibración perfecta y un modelo uniforme aleatorio de 33.3% obtiene \(\approx 0.667\)):
 
-$$
-\text{LogLoss}
-=
--\frac{1}{N}
-\sum_{i=1}^{N}
-\sum_{k \in \{H,D,A\}}
-y_{i,k}\ln(p_{i,k})
-$$
-
-### Multiclass Brier Score
-
-Mide el error cuadrático medio de calibración probabilística en el rango $[0,2]$, donde:
-
-- $0$ representa una calibración perfecta.
-- Un modelo uniforme aleatorio que asigna $33.3\%$ a cada resultado obtiene aproximadamente $0.667$.
-
-La métrica se calcula como:
-
-$$
-\text{BrierScore}
-=
-\frac{1}{N}
-\sum_{i=1}^{N}
-\sum_{k \in \{H,D,A\}}
-(p_{i,k}-y_{i,k})^2
-$$
+  \[
+  \text{BrierScore} = \frac{1}{N}\sum_{i=1}^{N}\sum_{k\in\{H,D,A\}}(p_{i,k}-y_{i,k})^2
+  \]
 
 # Ejemplo Paso a Paso del Cálculo de Porcentajes (Trazabilidad)
 
