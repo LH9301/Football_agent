@@ -62,15 +62,19 @@ El **80% más antiguo** de los encuentros conforma el conjunto de entrenamiento 
 
 - **Log Loss (Entropía Cruzada Multiclase):** Evalúa la calidad de las probabilidades asignadas penalizando severamente las predicciones con alta confianza que fallan:
 
-  \[
+  $$
+
   \text{LogLoss} = -\frac{1}{N}\sum_{i=1}^{N}\sum_{k\in\{H,D,A\}} y_{i,k}\ln(p_{i,k})
-  \]
 
-- **Multiclass Brier Score:** Mide el error cuadrático medio de calibración probabilística en el rango \([0,2]\) (donde 0 es calibración perfecta y un modelo uniforme aleatorio de 33.3% obtiene \(\approx 0.667\)):
+  $$
 
-  \[
+- **Multiclass Brier Score:** Mide el error cuadrático medio de calibración probabilística en el rango $[0,2]$ (donde 0 es calibración perfecta y un modelo uniforme aleatorio de 33.3% obtiene $\approx 0.667$):
+
+  $$
+
   \text{BrierScore} = \frac{1}{N}\sum_{i=1}^{N}\sum_{k\in\{H,D,A\}}(p_{i,k}-y_{i,k})^2
-  \]
+
+  $$
 
 # Ejemplo Paso a Paso del Cálculo de Porcentajes (Trazabilidad)
 
