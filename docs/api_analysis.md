@@ -1,11 +1,12 @@
 Para operar dentro de las cuotas asignadas sin agotar peticiones, el sistema implementa una arquitectura híbrida con caché persistente: Live Score API actúa como fuente primaria de actualización frecuente (calendarios, resultados recientes y tabla general) y Sportmonks API opera exclusivamente bajo demanda para enriquecer estadísticas avanzadas de los equipos de la jornada seleccionada.
 
 1.1. Live Score API
+
 Propósito de la API: Suministrar información futbolística en tiempo real, calendarios de próximos partidos, resultados históricos y tablas de posiciones para 523 competiciones nacionales e internacionales en más de 30 idiomas.
 
-URL base: [https://live-score-api.com/football-api](https://live-score-api.com/football-api) (cada endpoint se deriva de esta raíz al iniciar sesión en el panel de usuario).
+URL base: \[https://live-score-api.com/football-api\](https://live-score-api.com/football-api) (cada endpoint se deriva de esta raíz al iniciar sesión en el panel de usuario).
 
-Autenticación requerida: Par de credenciales compuesto por key (API key) y secret (API secret) generadas desde el perfil del usuario. Las credenciales de ejemplo demo_key y demo_secret que aparecen en la documentación pública no devuelven datos reales; las claves activas se inyectan mediante variables de entorno.
+Autenticación requerida: Par de credenciales compuesto por key (API key) y secret (API secret) generadas desde el perfil del usuario. Las credenciales de ejemplo demo\_key y demo\_secret que aparecen en la documentación pública no devuelven datos reales; las claves activas se inyectan mediante variables de entorno.
 
 Endpoints seleccionados (de los 5 disponibles en el plan):
 
@@ -33,31 +34,47 @@ Justificación de selección: Al disponer de 1,500 consultas diarias, estos endp
 
 Ejemplo de petición y respuesta documentada:
 
-GET https://live-score-api.com/football-api/[endpoint]?key=YOUR_API_KEY&secret=YOUR_API_SECRET&competition_id=COMPETITION_ID
+GET https://live-score-api.com/football-api/\[endpoint\]?key=YOUR\_API\_KEY&secret=YOUR\_API\_SECRET&competition\_id=COMPETITION\_ID
 
 {
-  "success": true,
-  "data": {
-    "match": [
-      {
-        "id": 104582,
-        "date": "2026-12-05",
-        "time": "19:00:00",
-        "round": "17",
-        "home_name": "Toluca",
-        "away_name": "Club America",
-        "location": "Estadio Nemesio Diez"
-      }
-    ]
-  }
+
+  "success": true,
+
+  "data": {
+
+    "match": \[
+
+      {
+
+        "id": 104582,
+
+        "date": "2026-12-05",
+
+        "time": "19:00:00",
+
+        "round": "17",
+
+        "home\_name": "Toluca",
+
+        "away\_name": "Club America",
+
+        "location": "Estadio Nemesio Diez"
+
+      }
+
+    \]
+
+  }
+
 }
 
 1.2. Sportmonks API
+
 Propósito de la API: Proveer métricas futbolísticas profundas y estadísticas avanzadas para la Liga MX (México), competición que cuenta con cobertura clasificada como Excellent en eventos, goles esperados (xG), estadísticas de partido/equipo, tabla desglosada y predicciones.
 
-URL base: Portal de cobertura en [https://my.sportmonks.com/coverage-finder](https://my.sportmonks.com/coverage-finder) (las peticiones de datos consumen los endpoints REST de Sportmonks con salida JSON y soporte de exportación CSV).
+URL base: Portal de cobertura en \[https://my.sportmonks.com/coverage-finder\](https://my.sportmonks.com/coverage-finder) (las peticiones de datos consumen los endpoints REST de Sportmonks con salida JSON y soporte de exportación CSV).
 
-Autenticación requerida: Token personal de API (SPORTMONKS_API_TOKEN) asociado a la cuenta de My Sportmonks, cargado desde el entorno local y excluido del control de versiones.
+Autenticación requerida: Token personal de API (SPORTMONKS\_API\_TOKEN) asociado a la cuenta de My Sportmonks, cargado desde el entorno local y excluido del control de versiones.
 
 Endpoints / módulos seleccionados (según atributos cubiertos para Liga MX):
 
@@ -91,24 +108,42 @@ Justificación de selección: Debido al límite de 180 llamadas, seleccionar mó
 
 Ejemplo de petición y respuesta documentada:
 
-GET https://api.sportmonks.com/v3/football/[resource]?api_token=YOUR_API_TOKEN&include=statistics;participants
+GET https://api.sportmonks.com/v3/football/\[resource\]?api\_token=YOUR\_API\_TOKEN&include=statistics;participants
 
 {
-  "data": {
-    "id": 19142810,
-    "name": "Toluca vs Club America",
-    "starting_at": "2026-12-05 19:00:00",
-    "statistics": [
-      {
-        "location": "home",
-        "type": "Ball Possession %",
-        "value": 56
-      },
-      {
-        "location": "home",
-        "type": "Shots On Target",
-        "value": 6
-      }
-    ]
-  }
+
+  "data": {
+
+    "id": 19142810,
+
+    "name": "Toluca vs Club America",
+
+    "starting\_at": "2026-12-05 19:00:00",
+
+    "statistics": \[
+
+      {
+
+        "location": "home",
+
+        "type": "Ball Possession %",
+
+        "value": 56
+
+      },
+
+      {
+
+        "location": "home",
+
+        "type": "Shots On Target",
+
+        "value": 6
+
+      }
+
+    \]
+
+  }
+
 }
