@@ -55,7 +55,8 @@ def run_training_and_evaluation (
     # 4. Fit Multinomial Logistic Regression on training split
     predictor: LogisticRegressionPredictor = LogisticRegressionPredictor (
         artifact_path = artifact_path,
-        regularization_c = 0.5
+        regularization_c = 0.5,
+        load_existing = False
     )
     predictor.fit ( features_df = train_df, targets = train_df [ "target_result" ] )
 
@@ -66,13 +67,18 @@ def run_training_and_evaluation (
         CLASS_LABELS [ int ( np.argmax ( row ) ) ] for row in test_probs
     ]
 
+    # Align probability columns lexicographically ['A', 'D', 'H'] as required by scikit-learn log_loss
+    lex_labels: List [ str ] = sorted ( CLASS_LABELS )
+    lex_indices: List [ int ] = [ CLASS_LABELS.index ( label ) for label in lex_labels ]
+    test_probs_lex: np.ndarray = test_probs [ :, lex_indices ]
+
     acc_value: float = float ( accuracy_score ( y_test_true, y_test_pred ) )
-    logloss_value: float = float ( log_loss ( y_test_true, test_probs, labels = CLASS_LABELS ) )
+    logloss_value: float = float ( log_loss ( y_test_true, test_probs_lex, labels = lex_labels ) )
     brier_value: float = compute_multiclass_brier_score ( y_test_true, test_probs )
 
     # Baseline comparison (uniform 33.3% random predictor)
     uniform_probs: np.ndarray = np.full_like ( test_probs, 1.0 / 3.0 )
-    baseline_logloss: float = float ( log_loss ( y_test_true, uniform_probs, labels = CLASS_LABELS ) )
+    baseline_logloss: float = float ( log_loss ( y_test_true, uniform_probs [ :, lex_indices ], labels = lex_labels ) )
     baseline_brier: float = compute_multiclass_brier_score ( y_test_true, uniform_probs )
 
     # 6. Retrain on 100% of available historical data before saving production artifact

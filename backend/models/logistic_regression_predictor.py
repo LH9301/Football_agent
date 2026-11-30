@@ -43,13 +43,15 @@ class LogisticRegressionPredictor:
     def __init__ (
         self,
         artifact_path: str = "backend/models/artifacts/multinomial_logreg_v1.joblib",
-        regularization_c: float = 0.5
+        regularization_c: float = 0.5,
+        load_existing: bool = True
     ) -> None:
         self.artifact_path: str = artifact_path
         self.regularization_c: float = regularization_c
         self.pipeline: Optional [ Pipeline ] = None
 
-        if os.path.exists ( self.artifact_path ):
+        # Only load artifact if it exists and is non-empty (> 0 bytes)
+        if load_existing and os.path.exists ( self.artifact_path ) and os.path.getsize ( self.artifact_path ) > 0:
             self.load_model ( )
 
     def build_pipeline ( self ) -> Pipeline:
@@ -81,8 +83,8 @@ class LogisticRegressionPredictor:
         joblib.dump ( self.pipeline, self.artifact_path )
 
     def load_model ( self ) -> None:
-        if not os.path.exists ( self.artifact_path ):
-            raise FileNotFoundError ( f"Trained model artifact not found at: {self.artifact_path}" )
+        if not os.path.exists ( self.artifact_path ) or os.path.getsize ( self.artifact_path ) == 0:
+            raise FileNotFoundError ( f"Valid trained model artifact not found at: {self.artifact_path}" )
         self.pipeline = joblib.load ( self.artifact_path )
 
     def predict_proba_matrix ( self, features_df: pd.DataFrame ) -> np.ndarray:

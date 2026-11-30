@@ -48,6 +48,32 @@ TEAM_NAME_NORMALIZATION_MAP: Dict [ str, str ] = {
     "club tijuana": "Club Tijuana"
 }
 
+COLUMN_ALIAS_MAP: Dict [ str, str ] = {
+    "home_goals": "home_score",
+    "away_goals": "away_score",
+    "home_ht_goals": "home_ht_score",
+    "away_ht_goals": "away_ht_score",
+    "fthg": "home_score",
+    "ftag": "away_score",
+    "hthg": "home_ht_score",
+    "htag": "away_ht_score",
+    "goles_local": "home_score",
+    "goles_visitante": "away_score",
+    "id": "match_id"
+}
+
+
+def normalize_column_names ( df: pd.DataFrame ) -> pd.DataFrame:
+    # Strip whitespace/BOM and map common goal/id column aliases to canonical schema names
+    cleaned_columns = [ ]
+    for col in df.columns:
+        clean_col: str = str ( col ).strip ( ).lstrip ( "\ufeff" )
+        canonical_col: str = COLUMN_ALIAS_MAP.get ( clean_col.lower ( ), clean_col )
+        cleaned_columns.append ( canonical_col )
+
+    df.columns = cleaned_columns
+    return df
+
 
 def normalize_team_name ( raw_name: Any ) -> str:
     if pd.isna ( raw_name ):
@@ -76,10 +102,20 @@ def clean_and_build_sqlite_database (
         raise FileNotFoundError ( f"Raw historical CSV not found at: {raw_csv_path}" )
 
     df: pd.DataFrame = pd.read_csv ( raw_csv_path )
+    df = normalize_column_names ( df )
 
-    # 1. Clean dates and drop rows missing core match fields
+    required_columns = [ "date", "home_team", "away_team", "home_score", "away_score" ]
+    missing_columns = [ col for col in required_columns if col not in df.columns ]
+    if missing_columns:
+        raise KeyError (
+            f"Missing required columns {missing_columns}. Available columns in CSV: {df.columns.tolist ( )}"
+        )
+
+    # 1. Clean dates, coerce numeric scores, and drop rows missing core match fields
     df [ "date" ] = pd.to_datetime ( df [ "date" ], errors = "coerce" ).dt.strftime ( "%Y-%m-%d" )
-    df = df.dropna ( subset = [ "date", "home_team", "away_team", "home_score", "away_score" ] ).copy ( )
+    df [ "home_score" ] = pd.to_numeric ( df [ "home_score" ], errors = "coerce" )
+    df [ "away_score" ] = pd.to_numeric ( df [ "away_score" ], errors = "coerce" )
+    df = df.dropna ( subset = required_columns ).copy ( )
 
     # 2. Standardize team names across historical CSV and API conventions
     df [ "home_team" ] = df [ "home_team" ].apply ( normalize_team_name )
@@ -92,8 +128,15 @@ def clean_and_build_sqlite_database (
         derive_match_result ( h, a ) for h, a in zip ( df [ "home_score" ], df [ "away_score" ] )
     ]
 
-    # 4. Ensure unique match_id and deduplicate by date + teams
-    df [ "match_id" ] = df [ "match_id" ].astype ( str ).str.strip ( )
+    # 4. Ensure unique match_id, optional columns, and deduplicate by date + teams
+    if "match_id" not in df.columns:
+        df [ "match_id" ] = [ f"hist_{idx}" for idx in range ( 1, len ( df ) + 1 ) ]
+    else:
+        df [ "match_id" ] = df [ "match_id" ].astype ( str ).str.strip ( )
+
+    if "season" not in df.columns:
+        df [ "season" ] = df [ "date" ].str.slice ( 0, 4 )
+
     df = df.drop_duplicates ( subset = [ "date", "home_team", "away_team" ] )
     df = df.sort_values ( by = "date" ).reset_index ( drop = True )
     df [ "data_source" ] = "historical_csv"
@@ -120,11 +163,13 @@ def clean_and_build_sqlite_database (
 
     records_to_insert = [ ]
     for _, row in df.iterrows ( ):
-        home_ht = int ( row [ "home_ht_score" ] ) if pd.notna ( row [ "home_ht_score" ] ) else None
-        away_ht = int ( row [ "away_ht_score" ] ) if pd.notna ( row [ "away_ht_score" ] ) else None
-        round_val = str ( row [ "round" ] ) if pd.notna ( row [ "round" ] ) else None
-        venue_val = str ( row [ "venue_name" ] ) if pd.notna ( row [ "venue_name" ] ) else None
-        referee_val = str ( row [ "referee" ] ) if pd.notna ( row [ "referee" ] ) else None
+        home_ht_raw = pd.to_numeric ( row.get ( "home_ht_score" ), errors = "coerce" )
+        away_ht_raw = pd.to_numeric ( row.get ( "away_ht_score" ), errors = "coerce" )
+        home_ht = int ( home_ht_raw ) if pd.notna ( home_ht_raw ) else None
+        away_ht = int ( away_ht_raw ) if pd.notna ( away_ht_raw ) else None
+        round_val = str ( row [ "round" ] ) if ( "round" in df.columns and pd.notna ( row [ "round" ] ) ) else None
+        venue_val = str ( row [ "venue_name" ] ) if ( "venue_name" in df.columns and pd.notna ( row [ "venue_name" ] ) ) else None
+        referee_val = str ( row [ "referee" ] ) if ( "referee" in df.columns and pd.notna ( row [ "referee" ] ) ) else None
 
         records_to_insert.append ( (
             row [ "match_id" ],
