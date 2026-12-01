@@ -60,14 +60,16 @@ class OrchestratorAgent:
         livescore_comp_id: str,
         sportmonks_season_id: str,
         round_number: str,
-        sportmonks_team_ids: List [ str ]
+        sportmonks_team_ids: List [ str ],
+        match_date: Optional [ str ] = None
     ) -> Dict [ str, Any ]:
         # Step 1: Data ingestion, feature engineering, and missing-data audit
         prepared_bundle: Dict [ str, Any ] = self.data_agent.prepare_round_dataset (
             livescore_comp_id = livescore_comp_id,
             sportmonks_season_id = sportmonks_season_id,
             round_number = round_number,
-            sportmonks_team_ids = sportmonks_team_ids
+            sportmonks_team_ids = sportmonks_team_ids,
+            match_date = match_date
         )
 
         # Step 2: Statistical probability calculation (Logistic Regression) and driver extraction

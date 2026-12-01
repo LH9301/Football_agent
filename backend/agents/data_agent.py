@@ -1,7 +1,7 @@
 import json
 import sqlite3
 import pandas as pd
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from backend.agents import ModelsOR
 from backend.agents.openrouter_client import OpenRouterClient
 from backend.services.feature_builder import MatchFeatureBuilder
@@ -9,7 +9,6 @@ from backend.services.build_database import normalize_team_name
 
 
 def extract_fixture_team_name ( fixture: Dict [ str, Any ], side: str ) -> str:
-    # Support flat keys ('home_name'), nested objects ('home': {'name': ...}), and 'teams' wrappers
     candidates: List [ Any ] = [
         fixture.get ( f"{side}_name" ),
         fixture.get ( f"{side}_team" ),
@@ -58,17 +57,17 @@ class DataAgent:
         livescore_comp_id: str,
         sportmonks_season_id: str,
         round_number: str,
-        sportmonks_team_ids: List [ str ]
+        sportmonks_team_ids: List [ str ],
+        match_date: Optional [ str ] = None
     ) -> Dict [ str, Any ]:
-        # 1. Fetch API bundle (Live Score API + cached Sportmonks enrichment)
         api_bundle: Dict [ str, Any ] = self.hybrid_repository.get_round_analysis_bundle (
             livescore_comp_id = livescore_comp_id,
             sportmonks_season_id = sportmonks_season_id,
             round_number = round_number,
-            sportmonks_team_ids = sportmonks_team_ids
+            sportmonks_team_ids = sportmonks_team_ids,
+            match_date = match_date
         )
 
-        # 2. Load historical matches from SQLite to compute form, home/away split, and H2H
         historical_df: pd.DataFrame = self._load_historical_matches_df ( )
         fixtures_data_node: Dict [ str, Any ] = api_bundle.get ( "fixtures", { } ).get ( "data", { } )
         raw_fixtures: List [ Dict [ str, Any ] ] = (
@@ -84,8 +83,8 @@ class DataAgent:
             away_team: str = extract_fixture_team_name ( fixture, "away" )
             home_node: Any = fixture.get ( "home" )
 
-            match_date: str = str ( fixture.get ( "date" ) or "" )
-            match_round: str = str ( fixture.get ( "round" ) or round_number )
+            fixture_date: str = str ( fixture.get ( "date" ) or "" )
+            fixture_round: str = str ( fixture.get ( "round" ) or round_number )
             venue_name: str = str (
                 fixture.get ( "location" )
                 or fixture.get ( "venue_name" )
@@ -116,15 +115,14 @@ class DataAgent:
                 feature_vector [ f"away_{k}" ] = v
             feature_vector.update ( h2h_snapshot )
 
-            # Track missing optional enrichment fields explicitly instead of fabricating values
             missing_fields: List [ str ] = [ ]
             if not api_bundle.get ( "team_profiles" ):
                 missing_fields.extend ( [ "xg_avg", "possession_avg", "shots_on_target_avg", "sidelined_count" ] )
 
             prepared_matches.append ( {
-                "fixture_id": str ( fixture.get ( "id", f"{match_date}_{home_team}_{away_team}" ) ),
-                "date": match_date,
-                "round": match_round,
+                "fixture_id": str ( fixture.get ( "id", f"{fixture_date}_{home_team}_{away_team}" ) ),
+                "date": fixture_date,
+                "round": fixture_round,
                 "home_team": home_team,
                 "away_team": away_team,
                 "venue_name": venue_name,
@@ -132,7 +130,17 @@ class DataAgent:
                 "missing_fields": missing_fields
             } )
 
-        # 3. Ask DataAgent LLM to validate schema completeness with fallback if OpenRouter daily limit is reached
+        if not prepared_matches:
+            return {
+                "round": round_number,
+                "matches": [ ],
+                "data_quality_audit": {
+                    "status": "no_fixtures_published",
+                    "requested_date": match_date,
+                    "caveat": "Live Score API has no published fixtures for the requested date yet."
+                }
+            }
+
         audit_payload: str = json.dumps ( {
             "league": "Liga MX",
             "round": round_number,

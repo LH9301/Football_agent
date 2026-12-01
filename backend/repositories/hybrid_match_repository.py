@@ -1,4 +1,4 @@
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 
 class HybridMatchRepository:
@@ -14,10 +14,15 @@ class HybridMatchRepository:
         livescore_comp_id: str,
         sportmonks_season_id: str,
         round_number: str,
-        sportmonks_team_ids: List [ str ]
+        sportmonks_team_ids: List [ str ],
+        match_date: Optional [ str ] = None
     ) -> Dict [ str, Any ]:
         # 1. Fetch fresh fixtures and standings from Live Score API (competition_id=45)
-        fixtures_data = self.livescore_client.get_fixtures ( livescore_comp_id, round_number )
+        fixtures_data = self.livescore_client.get_fixtures (
+            competition_id = livescore_comp_id,
+            round_number = round_number,
+            match_date = match_date
+        )
         try:
             standings_data = self.livescore_client.get_standings ( livescore_comp_id )
         except Exception:

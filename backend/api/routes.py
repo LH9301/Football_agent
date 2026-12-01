@@ -69,9 +69,9 @@ def list_liga_mx_teams ( ) -> Dict [ str, Any ]:
 @router.get ( "/rounds/{round_number}/predictions" )
 def get_round_predictions (
     round_number: str,
-    team_ids: Optional [ str ] = Query ( default = "", description = "Comma-separated Sportmonks team IDs" )
+    team_ids: Optional [ str ] = Query ( default = "", description = "Comma-separated Sportmonks team IDs" ),
+    date: Optional [ str ] = Query ( default = None, description = "Optional match date YYYY-MM-DD" )
 ) -> Dict [ str, Any ]:
-    # Execute the multi-agent pipeline for the requested Liga MX round
     livescore_comp_id: str = os.getenv ( "LIGA_MX_LIVESCORE_ID", "" )
     sportmonks_season_id: str = os.getenv ( "LIGA_MX_SPORTMONKS_SEASON_ID", "" )
     parsed_team_ids: List [ str ] = [ t.strip ( ) for t in team_ids.split ( "," ) if t.strip ( ) ]
@@ -82,7 +82,8 @@ def get_round_predictions (
             livescore_comp_id = livescore_comp_id,
             sportmonks_season_id = sportmonks_season_id,
             round_number = round_number,
-            sportmonks_team_ids = parsed_team_ids
+            sportmonks_team_ids = parsed_team_ids,
+            match_date = date
         )
         return result_bundle
 

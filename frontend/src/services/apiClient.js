@@ -1,27 +1,45 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
+const API_BASE_URL = "http://localhost:8000/api/v1";
 
 export async function fetchLigaMxTeams ( ) {
   const response = await fetch ( `${API_BASE_URL}/teams` );
   if ( !response.ok ) {
-    throw new Error ( "No se pudo obtener la lista de equipos de Liga MX." );
+    throw new Error ( `Error cargando equipos: HTTP ${response.status}` );
   }
   return await response.json ( );
 }
 
-export async function fetchRoundPredictions ( roundNumber ) {
-  const encodedRound = encodeURIComponent ( roundNumber );
-  const response = await fetch ( `${API_BASE_URL}/rounds/${encodedRound}/predictions` );
+export async function fetchRoundPredictions ( roundNumber, matchDate = "" ) {
+  const queryParams = new URLSearchParams ( );
+  if ( matchDate && matchDate.trim ( ) !== "" ) {
+    queryParams.set ( "date", matchDate.trim ( ) );
+  }
+
+  const queryString = queryParams.toString ( );
+  const endpointUrl = queryString
+    ? `${API_BASE_URL}/rounds/${encodeURIComponent ( roundNumber )}/predictions?${queryString}`
+    : `${API_BASE_URL}/rounds/${encodeURIComponent ( roundNumber )}/predictions`;
+
+  const response = await fetch ( endpointUrl );
   if ( !response.ok ) {
-    const errorBody = await response.json ( ).catch ( ( ) => ( { } ) );
-    throw new Error ( errorBody.detail || "Error al ejecutar el análisis de la jornada." );
+    let detailMessage = `HTTP ${response.status}`;
+    try {
+      const errBody = await response.json ( );
+      if ( errBody.detail ) {
+        detailMessage = errBody.detail;
+      }
+    } catch {
+      // Keep default HTTP status message
+    }
+    throw new Error ( detailMessage );
   }
+
   return await response.json ( );
 }
 
-export async function fetchSavedPredictions ( limit = 20 ) {
+export async function fetchSavedPredictions ( limit = 18 ) {
   const response = await fetch ( `${API_BASE_URL}/predictions/history?limit=${limit}` );
   if ( !response.ok ) {
-    throw new Error ( "No se pudo cargar el historial de predicciones." );
+    throw new Error ( `Error cargando historial: HTTP ${response.status}` );
   }
   return await response.json ( );
 }

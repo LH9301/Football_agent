@@ -22,7 +22,10 @@ export function RoundDashboardPage ( ) {
     async function initializeDashboard ( ) {
       try {
         const teamsPayload = await fetchLigaMxTeams ( );
-        setAvailableTeams ( teamsPayload.teams || [ ] );
+        const resolvedTeams = Array.isArray ( teamsPayload )
+          ? teamsPayload
+          : ( teamsPayload.teams || [ ] );
+        setAvailableTeams ( resolvedTeams );
       } catch ( error ) {
         setAvailableTeams ( [ ] );
       }
@@ -30,7 +33,10 @@ export function RoundDashboardPage ( ) {
       try {
         const savedPayload = await fetchSavedPredictions ( 18 );
         if ( savedPayload.predictions && savedPayload.predictions.length > 0 ) {
-          const mappedSaved = savedPayload.predictions.map ( ( item ) => ( {
+          const validSaved = savedPayload.predictions.filter (
+            ( item ) => item.home_team && item.away_team && item.home_team !== "Unknown" && item.away_team !== "Unknown"
+          );
+          const mappedSaved = validSaved.map ( ( item ) => ( {
             fixture_id: item.fixture_id,
             date: item.generated_at ? item.generated_at.slice ( 0, 10 ) : "",
             round: selectedRound,
@@ -56,15 +62,28 @@ export function RoundDashboardPage ( ) {
   async function handleAnalyzeRound ( ) {
     setIsLoading ( true );
     setErrorMessage ( "" );
+    setAuditSummary ( "" );
 
     try {
-      const responseData = await fetchRoundPredictions ( selectedRound );
-      setPredictions ( responseData.predictions || [ ] );
+      const responseData = await fetchRoundPredictions ( selectedRound, selectedDate );
+      const fetchedMatches = responseData.predictions || responseData.matches || [ ];
+      setPredictions ( fetchedMatches );
+
       if ( responseData.data_quality_audit ) {
-        setAuditSummary ( responseData.data_quality_audit.coverage_summary || "" );
+        const summaryText =
+          responseData.data_quality_audit.coverage_summary ||
+          responseData.data_quality_audit.caveat ||
+          "";
+        setAuditSummary ( summaryText );
+      }
+
+      if ( fetchedMatches.length === 0 && selectedDate ) {
+        setErrorMessage (
+          `Live Score API (competition_id=45) aún no tiene publicados partidos para la fecha ${selectedDate}. Limpia el campo de fecha para consultar los encuentros activos.`
+        );
       }
     } catch ( error ) {
-      setErrorMessage ( error.message );
+      setErrorMessage ( error.message || "Error al consultar las predicciones de la jornada." );
     } finally {
       setIsLoading ( false );
     }

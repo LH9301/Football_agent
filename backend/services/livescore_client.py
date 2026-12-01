@@ -68,8 +68,53 @@ class LiveScoreClient:
 
         return payload
 
-    def get_fixtures ( self, competition_id: str, round_number: Optional [ str ] = None ) -> Dict [ str, Any ]:
-        # 1. Try upcoming fixtures for the exact requested round
+    def get_fixtures (
+        self,
+        competition_id: str,
+        round_number: Optional [ str ] = None,
+        match_date: Optional [ str ] = None
+    ) -> Dict [ str, Any ]:
+        # If an explicit date (YYYY-MM-DD) is provided, query fixtures/history strictly for that date
+        if match_date:
+            clean_date: str = match_date.strip ( )
+            try:
+                date_response = self._execute_get (
+                    "fixtures/list.json",
+                    { "competition_id": competition_id, "date": clean_date }
+                )
+                date_fixtures: List [ Dict [ str, Any ] ] = date_response.get ( "data", { } ).get ( "fixtures", [ ] )
+                if date_fixtures:
+                    return date_response
+            except RuntimeError:
+                pass
+
+            # Check unfiltered upcoming fixtures in case API ignores date query param
+            try:
+                all_upcoming = self._execute_get ( "fixtures/list.json", { "competition_id": competition_id } )
+                upcoming_list: List [ Dict [ str, Any ] ] = all_upcoming.get ( "data", { } ).get ( "fixtures", [ ] )
+                matched_upcoming = [
+                    f for f in upcoming_list if str ( f.get ( "date", "" ) ).strip ( ) == clean_date
+                ]
+                if matched_upcoming:
+                    return { "success": True, "data": { "fixtures": matched_upcoming } }
+            except RuntimeError:
+                pass
+
+            # Check historical results if the user selected a past date
+            try:
+                history_payload = self.get_history ( competition_id, from_date = clean_date )
+                history_matches: List [ Dict [ str, Any ] ] = history_payload.get ( "data", { } ).get ( "match", [ ] )
+                matched_history = [
+                    m for m in history_matches if str ( m.get ( "date", "" ) ).strip ( ) == clean_date
+                ]
+                if matched_history:
+                    return { "success": True, "data": { "fixtures": matched_history } }
+            except RuntimeError:
+                pass
+
+            return { "success": True, "data": { "fixtures": [ ] } }
+
+        # Standard round-based lookup when no specific date filter is set
         params: Dict [ str, Any ] = { "competition_id": competition_id }
         if round_number:
             params [ "round" ] = round_number
@@ -82,11 +127,10 @@ class LiveScoreClient:
         except RuntimeError:
             pass
 
-        # 2. If regular round is already played (e.g., during Liguilla), look up that round in history
         if round_number:
             try:
                 history_payload = self.get_history ( competition_id )
-                history_matches: List [ Dict [ str, Any ] ] = history_payload.get ( "data", { } ).get ( "match", [ ] )
+                history_matches = history_payload.get ( "data", { } ).get ( "match", [ ] )
                 round_matches = [
                     m for m in history_matches
                     if str ( m.get ( "round", "" ) ).strip ( ) == str ( round_number ).strip ( )
@@ -96,7 +140,6 @@ class LiveScoreClient:
             except RuntimeError:
                 pass
 
-        # 3. Fallback: return active competition fixtures regardless of round (e.g., 'Apertura - Quarter-f')
         return self._execute_get ( "fixtures/list.json", { "competition_id": competition_id } )
 
     def get_history ( self, competition_id: str, from_date: Optional [ str ] = None ) -> Dict [ str, Any ]:
