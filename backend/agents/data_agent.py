@@ -8,6 +8,26 @@ from backend.services.feature_builder import MatchFeatureBuilder
 from backend.services.build_database import normalize_team_name
 
 
+def extract_fixture_team_name ( fixture: Dict [ str, Any ], side: str ) -> str:
+    # Support flat keys ('home_name'), nested objects ('home': {'name': ...}), and 'teams' wrappers
+    candidates: List [ Any ] = [
+        fixture.get ( f"{side}_name" ),
+        fixture.get ( f"{side}_team" ),
+        fixture.get ( side ),
+        fixture.get ( "teams", { } ).get ( side ) if isinstance ( fixture.get ( "teams" ), dict ) else None
+    ]
+
+    for candidate in candidates:
+        if isinstance ( candidate, dict ):
+            nested_name = candidate.get ( "name" ) or candidate.get ( "team_name" )
+            if nested_name and str ( nested_name ).strip ( ):
+                return normalize_team_name ( str ( nested_name ).strip ( ) )
+        elif isinstance ( candidate, str ) and candidate.strip ( ):
+            return normalize_team_name ( candidate.strip ( ) )
+
+    return "Unknown"
+
+
 class DataAgent:
     """Retrieves fixtures, computes leakage-free historical features, and audits missing fields."""
 
@@ -60,9 +80,18 @@ class DataAgent:
         prepared_matches: List [ Dict [ str, Any ] ] = [ ]
 
         for fixture in raw_fixtures:
-            home_team: str = normalize_team_name ( fixture.get ( "home_name", "" ) )
-            away_team: str = normalize_team_name ( fixture.get ( "away_name", "" ) )
-            match_date: str = str ( fixture.get ( "date", "" ) )
+            home_team: str = extract_fixture_team_name ( fixture, "home" )
+            away_team: str = extract_fixture_team_name ( fixture, "away" )
+            home_node: Any = fixture.get ( "home" )
+
+            match_date: str = str ( fixture.get ( "date" ) or "" )
+            match_round: str = str ( fixture.get ( "round" ) or round_number )
+            venue_name: str = str (
+                fixture.get ( "location" )
+                or fixture.get ( "venue_name" )
+                or ( home_node.get ( "stadium" ) if isinstance ( home_node, dict ) else None )
+                or "No disponible"
+            )
 
             home_snapshot: Dict [ str, float ] = self.feature_builder._compute_team_snapshot (
                 past_matches = historical_df,
@@ -95,15 +124,15 @@ class DataAgent:
             prepared_matches.append ( {
                 "fixture_id": str ( fixture.get ( "id", f"{match_date}_{home_team}_{away_team}" ) ),
                 "date": match_date,
-                "round": str ( fixture.get ( "round", round_number ) ),
+                "round": match_round,
                 "home_team": home_team,
                 "away_team": away_team,
-                "venue_name": fixture.get ( "location", "No disponible" ),
+                "venue_name": venue_name,
                 "features": feature_vector,
                 "missing_fields": missing_fields
             } )
 
-        # 3. Ask DataAgent LLM to validate schema completeness and flag data caveats
+        # 3. Ask DataAgent LLM to validate schema completeness with fallback if OpenRouter daily limit is reached
         audit_payload: str = json.dumps ( {
             "league": "Liga MX",
             "round": round_number,
@@ -111,14 +140,22 @@ class DataAgent:
             "matches": prepared_matches
         }, ensure_ascii = False )
 
-        llm_audit_raw: str = self.llm_client.invoke (
-            system_prompt = self.system_prompt,
-            user_payload = audit_payload,
-            enforce_json = True
-        )
+        try:
+            llm_audit_raw: str = self.llm_client.invoke (
+                system_prompt = self.system_prompt,
+                user_payload = audit_payload,
+                enforce_json = True
+            )
+            data_quality_audit: Dict [ str, Any ] = json.loads ( llm_audit_raw )
+        except Exception as llm_error:
+            data_quality_audit = {
+                "status": "degraded_fallback",
+                "matches_audited": len ( prepared_matches ),
+                "caveat": f"LLM audit skipped due to API limit: {llm_error}"
+            }
 
         return {
             "round": round_number,
             "matches": prepared_matches,
-            "data_quality_audit": json.loads ( llm_audit_raw )
+            "data_quality_audit": data_quality_audit
         }

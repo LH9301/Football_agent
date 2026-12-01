@@ -15,7 +15,6 @@ class LiveScoreClient:
         self.api_secret: str = raw_secret.strip ( ).strip ( '"' ).strip ( "'" ) if raw_secret else ""
         self.base_url: str = raw_url.strip ( ).strip ( '"' ).strip ( "'" )
 
-        # Normalize doc domain to actual API client endpoint if needed
         if "live-score-api.com/football-api" in self.base_url:
             self.base_url = "https://livescore-api.com/api-client"
 
@@ -70,45 +69,35 @@ class LiveScoreClient:
         return payload
 
     def get_fixtures ( self, competition_id: str, round_number: Optional [ str ] = None ) -> Dict [ str, Any ]:
-        # 1. Try upcoming fixtures for the requested round
+        # 1. Try upcoming fixtures for the exact requested round
         params: Dict [ str, Any ] = { "competition_id": competition_id }
         if round_number:
             params [ "round" ] = round_number
 
-        fixtures_list: List [ Dict [ str, Any ] ] = [ ]
         try:
             response_data = self._execute_get ( "fixtures/list.json", params )
-            fixtures_list = response_data.get ( "data", { } ).get ( "fixtures", [ ] )
+            fixtures_list: List [ Dict [ str, Any ] ] = response_data.get ( "data", { } ).get ( "fixtures", [ ] )
             if fixtures_list:
                 return response_data
         except RuntimeError:
-            fixtures_list = [ ]
+            pass
 
-        # 2. Fallback: try upcoming fixtures without round filter (e.g., Liguilla / Play-In)
+        # 2. If regular round is already played (e.g., during Liguilla), look up that round in history
         if round_number:
             try:
-                response_data = self._execute_get ( "fixtures/list.json", { "competition_id": competition_id } )
-                fixtures_list = response_data.get ( "data", { } ).get ( "fixtures", [ ] )
-                if fixtures_list:
-                    return response_data
+                history_payload = self.get_history ( competition_id )
+                history_matches: List [ Dict [ str, Any ] ] = history_payload.get ( "data", { } ).get ( "match", [ ] )
+                round_matches = [
+                    m for m in history_matches
+                    if str ( m.get ( "round", "" ) ).strip ( ) == str ( round_number ).strip ( )
+                ]
+                if round_matches:
+                    return { "success": True, "data": { "fixtures": round_matches } }
             except RuntimeError:
-                fixtures_list = [ ]
+                pass
 
-        # 3. Fallback: if no future fixtures are scheduled yet, load the latest Liga MX round from history
-        history_payload = self.get_history ( competition_id )
-        history_matches: List [ Dict [ str, Any ] ] = history_payload.get ( "data", { } ).get ( "match", [ ] )
-
-        if round_number:
-            round_matches = [
-                m for m in history_matches
-                if str ( m.get ( "round", "" ) ).strip ( ) == str ( round_number ).strip ( )
-            ]
-            if round_matches:
-                return { "success": True, "data": { "fixtures": round_matches } }
-
-        # Take the most recent 9 Liga MX matches (1 full 18-team round)
-        latest_round_matches = history_matches [ -9: ] if len ( history_matches ) >= 9 else history_matches
-        return { "success": True, "data": { "fixtures": latest_round_matches } }
+        # 3. Fallback: return active competition fixtures regardless of round (e.g., 'Apertura - Quarter-f')
+        return self._execute_get ( "fixtures/list.json", { "competition_id": competition_id } )
 
     def get_history ( self, competition_id: str, from_date: Optional [ str ] = None ) -> Dict [ str, Any ]:
         params: Dict [ str, Any ] = { "competition_id": competition_id }
