@@ -30,6 +30,35 @@ class AnalysisAgent:
             return "Media"
         return "Baja"
 
+    @staticmethod
+    def _build_fallback_drivers ( features: Dict [ str, Any ] ) -> Dict [ str, Any ]:
+        # Derive deterministic key drivers directly from historical model features when LLM quota is unavailable
+        home_form: float = float ( features.get ( "home_form_pts_5", 0.0 ) )
+        away_form: float = float ( features.get ( "away_form_pts_5", 0.0 ) )
+        home_venue_wr: float = round ( float ( features.get ( "home_venue_win_rate", 0.0 ) ) * 100.0, 1 )
+        away_venue_wr: float = round ( float ( features.get ( "away_venue_win_rate", 0.0 ) ) * 100.0, 1 )
+        h2h_diff: float = float ( features.get ( "h2h_goal_diff", 0.0 ) )
+
+        return {
+            "source": "deterministic_feature_fallback",
+            "top_drivers": [
+                {
+                    "factor": "recent_form_5_matches",
+                    "home_value": home_form,
+                    "away_value": away_form
+                },
+                {
+                    "factor": "venue_win_rate_pct",
+                    "home_value": home_venue_wr,
+                    "away_value": away_venue_wr
+                },
+                {
+                    "factor": "h2h_goal_difference",
+                    "value": h2h_diff
+                }
+            ]
+        }
+
     def analyze_round_matches ( self, prepared_matches: List [ Dict [ str, Any ] ] ) -> List [ Dict [ str, Any ] ]:
         analyzed_results: List [ Dict [ str, Any ] ] = [ ]
 
@@ -46,7 +75,7 @@ class AnalysisAgent:
 
             confidence: str = self._compute_confidence_label ( prob_home, prob_draw, prob_away )
 
-            # 2. Pass ONLY verified numbers to the LLM to rank key statistical drivers
+            # 2. Pass ONLY verified numbers to the LLM to rank key statistical drivers (with fallback on 429)
             analysis_input: str = json.dumps ( {
                 "home_team": match_item [ "home_team" ],
                 "away_team": match_item [ "away_team" ],
@@ -60,11 +89,15 @@ class AnalysisAgent:
                 "missing_fields": match_item [ "missing_fields" ]
             }, ensure_ascii = False )
 
-            drivers_json_raw: str = self.llm_client.invoke (
-                system_prompt = self.system_prompt,
-                user_payload = analysis_input,
-                enforce_json = True
-            )
+            try:
+                drivers_json_raw: str = self.llm_client.invoke (
+                    system_prompt = self.system_prompt,
+                    user_payload = analysis_input,
+                    enforce_json = True
+                )
+                statistical_drivers: Dict [ str, Any ] = json.loads ( drivers_json_raw )
+            except Exception:
+                statistical_drivers = self._build_fallback_drivers ( match_item [ "features" ] )
 
             analyzed_results.append ( {
                 "fixture_id": match_item [ "fixture_id" ],
@@ -79,7 +112,7 @@ class AnalysisAgent:
                 "confidence_level": confidence,
                 "features": match_item [ "features" ],
                 "missing_fields": match_item [ "missing_fields" ],
-                "statistical_drivers": json.loads ( drivers_json_raw )
+                "statistical_drivers": statistical_drivers
             } )
 
         return analyzed_results
