@@ -50,7 +50,12 @@ class DataAgent:
 
         # 2. Load historical matches from SQLite to compute form, home/away split, and H2H
         historical_df: pd.DataFrame = self._load_historical_matches_df ( )
-        raw_fixtures: List [ Dict [ str, Any ] ] = api_bundle.get ( "fixtures", { } ).get ( "data", { } ).get ( "match", [ ] )
+        fixtures_data_node: Dict [ str, Any ] = api_bundle.get ( "fixtures", { } ).get ( "data", { } )
+        raw_fixtures: List [ Dict [ str, Any ] ] = (
+            fixtures_data_node.get ( "fixtures" )
+            or fixtures_data_node.get ( "match" )
+            or [ ]
+        )
 
         prepared_matches: List [ Dict [ str, Any ] ] = [ ]
 

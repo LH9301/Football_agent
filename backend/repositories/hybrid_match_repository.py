@@ -16,26 +16,40 @@ class HybridMatchRepository:
         round_number: str,
         sportmonks_team_ids: List [ str ]
     ) -> Dict [ str, Any ]:
-        # 1. Fetch fresh fixtures and standings from Live Score API (1500 req/day allowance)
+        # 1. Fetch fresh fixtures and standings from Live Score API (competition_id=45)
         fixtures_data = self.livescore_client.get_fixtures ( livescore_comp_id, round_number )
-        standings_data = self.livescore_client.get_standings ( livescore_comp_id )
+        try:
+            standings_data = self.livescore_client.get_standings ( livescore_comp_id )
+        except Exception:
+            standings_data = { "success": False, "data": { } }
 
         # 2. Check local persistent cache before invoking Sportmonks API (180 total calls limit)
-        cached_standings_split = self.cache_store.get ( f"sm_standings_{sportmonks_season_id}_{round_number}" )
-        if not cached_standings_split:
-            cached_standings_split = self.sportmonks_client.get_season_standings_split ( sportmonks_season_id )
-            self.cache_store.save ( f"sm_standings_{sportmonks_season_id}_{round_number}", cached_standings_split )
+        cached_standings_split: Dict [ str, Any ] = { }
+        if sportmonks_season_id:
+            cache_key_standings: str = f"sm_standings_{sportmonks_season_id}_{round_number}"
+            cached_standings_split = self.cache_store.get ( cache_key_standings ) or { }
+            if not cached_standings_split:
+                try:
+                    cached_standings_split = self.sportmonks_client.get_season_standings_split ( sportmonks_season_id )
+                    self.cache_store.save ( cache_key_standings, cached_standings_split )
+                except Exception:
+                    cached_standings_split = { }
 
         team_profiles: Dict [ str, Any ] = { }
-        for team_id in sportmonks_team_ids:
-            cache_key: str = f"sm_team_{team_id}_{sportmonks_season_id}_{round_number}"
-            profile = self.cache_store.get ( cache_key )
+        if sportmonks_season_id and sportmonks_team_ids:
+            for team_id in sportmonks_team_ids:
+                cache_key: str = f"sm_team_{team_id}_{sportmonks_season_id}_{round_number}"
+                profile = self.cache_store.get ( cache_key )
 
-            if not profile:
-                profile = self.sportmonks_client.get_team_advanced_profile ( team_id, sportmonks_season_id )
-                self.cache_store.save ( cache_key, profile )
+                if not profile:
+                    try:
+                        profile = self.sportmonks_client.get_team_advanced_profile ( team_id, sportmonks_season_id )
+                        self.cache_store.save ( cache_key, profile )
+                    except Exception:
+                        profile = None
 
-            team_profiles [ team_id ] = profile
+                if profile:
+                    team_profiles [ team_id ] = profile
 
         return {
             "fixtures": fixtures_data,
