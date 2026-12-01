@@ -135,3 +135,7 @@ Para ejecutar la suite de validación automatizada (normalización de clubes de 
 pytest -v
 
 ```
+
+## Deslindamiento de responsabilidad
+
+No nos hacemos responsables ante nada, ya que el modelo usado para la predicción es muy básico.
